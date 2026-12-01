@@ -1,10 +1,12 @@
-from django.contrib.auth.models import AbstractUser
-from django.db import models
-from django.db.models import Q
-from django.utils import timezone
 from django.conf import settings
+from django.contrib.auth.models import AbstractUser
 from django.core.exceptions import ValidationError
 from django.core.validators import MinValueValidator, RegexValidator
+from django.db import models
+from django.db.models import Q
+from django.db.models.signals import post_delete
+from django.dispatch import receiver
+from django.utils import timezone
 
 
 class BaseUser(AbstractUser):
@@ -21,6 +23,7 @@ class BaseUser(AbstractUser):
 
     def __str__(self):
         return self.username
+
 
 class Category(models.Model):
     # one lowercase word, e.g. electronics / books / gaming
@@ -46,6 +49,8 @@ class Item(models.Model):
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="items"
     )
     categories = models.ManyToManyField(Category, related_name="items")
+    # optional photo, stored under MEDIA_ROOT/items/YYYY/MM/ (requires Pillow)
+    image = models.ImageField(upload_to="items/%Y/%m/", blank=True, null=True)
 
     class Meta:
         constraints = [
@@ -54,6 +59,13 @@ class Item(models.Model):
 
     def __str__(self):
         return self.title
+
+
+@receiver(post_delete, sender=Item)
+def _delete_item_image(sender, instance, **kwargs):
+    # remove the photo file when an item is deleted (also covers cascades from user deletion)
+    if instance.image:
+        instance.image.delete(save=False)
 
 
 class Review(models.Model):

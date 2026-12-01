@@ -4,7 +4,7 @@
 {% block content %}
 <h1>Sell an Item</h1>
 
-<form method="post" class="qbox">{% csrf_token %}
+<form method="post" class="qbox" enctype="multipart/form-data">{% csrf_token %}
   <h2>New item</h2>
 
   <label>Item ID</label>
@@ -28,6 +28,9 @@
   <label for="categories">Categories (one or more lowercase words, separated by spaces or commas)</label>
   <input id="categories" name="categories" size="40" placeholder="electronics gaming" value="{{ f.categories }}" required>
 
+  <label for="image">Photo (optional &middot; JPEG, PNG, GIF or WEBP, up to 5 MB)</label>
+  <input id="image" name="image" type="file" accept="image/jpeg,image/png,image/gif,image/webp">
+
   <p>
     <button>Post item</button>
     <a class="btn" href="{% url 'shop' %}">Cancel</a>
@@ -38,10 +41,17 @@
 <h2>My items</h2>
 {% if my_items %}
 <table>
-  <tr><th>ID</th><th>Title</th><th>Price</th><th>Posted</th><th>Categories</th><th>Update price</th><th></th></tr>
+  <tr><th>ID</th><th>Photo</th><th>Title</th><th>Price</th><th>Posted</th><th>Categories</th><th>Update price</th><th>Update photo</th><th></th></tr>
   {% for item in my_items %}
   <tr>
     <td>{{ item.pk }}</td>
+    <td>
+      {% if item.image %}
+        <img class="thumb" src="{{ item.image.url }}" alt="{{ item.title }}" style="width:64px;height:64px;object-fit:cover">
+      {% else %}
+        <small>none</small>
+      {% endif %}
+    </td>
     <td><a href="{% url 'item_detail' item.pk %}">{{ item.title }}</a></td>
     <td>${{ item.price }}</td>
     <td>{{ item.date_posted }}</td>
@@ -52,6 +62,19 @@
         <input name="price" size="8" inputmode="decimal" placeholder="new price">
         <button>Update</button>
       </form>
+    </td>
+    <td>
+      <form method="post" action="{% url 'item_image' item.pk %}" enctype="multipart/form-data" style="display:inline">{% csrf_token %}
+        <input type="hidden" name="next" value="sell">
+        <input name="image" type="file" accept="image/jpeg,image/png,image/gif,image/webp" required style="width:180px">
+        <button name="action" value="replace">Upload</button>
+      </form>
+      {% if item.image %}
+      <form method="post" action="{% url 'item_image' item.pk %}" style="display:inline">{% csrf_token %}
+        <input type="hidden" name="next" value="sell">
+        <button name="action" value="remove">Remove</button>
+      </form>
+      {% endif %}
     </td>
     <td>
       <form method="post" action="{% url 'item_delete' item.pk %}" style="display:inline"

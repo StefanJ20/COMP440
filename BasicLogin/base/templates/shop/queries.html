@@ -1,0 +1,121 @@
+{% load static %}<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Queries - Paint</title>
+<link rel="stylesheet" href="{% static 'paint.css' %}">
+<style>
+  .qbox h2 { margin-bottom: 6px; }
+  .qbox form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 6px 12px; }
+  .qbox form label { margin: 0 0 2px; }
+  .qbox .fld { display: flex; flex-direction: column; }
+  .qbox details { margin-top: 6px; }
+  .qbox summary { cursor: pointer; font-weight: bold; }
+  .qbox pre {
+    margin: 4px 0 0; padding: 6px 8px; overflow-x: auto; background: #000; color: #0f0;
+    font: 12px "Courier New", monospace; border: 2px solid; border-color: #404040 #fff #fff #404040;
+  }
+  .qbox.ran { border-style: solid; background: #ffffe0; }
+  .qbox .result { margin-top: 8px; }
+  .toolbox span a { color: #000; text-decoration: none; font-weight: bold; width: 100%; text-align: center; }
+</style>
+</head>
+<body>
+<div class="window">
+  <div class="titlebar">
+    <span>&#127912; queries - Paint</span>
+    <span class="winbtns"><b>_</b><b>&#9633;</b><b>&times;</b></span>
+  </div>
+
+  <nav class="menubar">
+    <a href="{% url 'shop' %}">Shop</a>
+    <a href="{% url 'item_add' %}">Sell</a>
+    <a href="{{ request.path }}">Queries</a>
+  </nav>
+
+  <div class="body">
+    <div class="toolbox">
+      {% for n, q in qs.items %}
+        <span title="{{ q.0 }}"><a href="#q{{ n }}">{{ n }}</a></span>
+      {% endfor %}
+    </div>
+
+    <div class="canvas-wrap">
+      <div class="canvas">
+        <h1>Queries</h1>
+
+        {% for m in messages %}
+          <div class="msg {{ m.tags }}">{{ m }}</div>
+        {% endfor %}
+
+        {% for n, q in qs.items %}
+        <section class="qbox{% if request.GET.q == n %} ran{% endif %}" id="q{{ n }}">
+          <h2>{{ n }}. {{ q.0 }}</h2>
+
+          <form method="get" action="{{ request.path }}#q{{ n }}">
+            <input type="hidden" name="q" value="{{ n }}">
+            {% for f in q.1 %}
+              <div class="fld">
+                {% if f == "x" %}
+                  <label for="q{{ n }}-x">Category X</label>
+                  <input id="q{{ n }}-x" name="x" required placeholder="e.g. electronics"
+                         value="{% if request.GET.q == n %}{{ request.GET.x }}{% endif %}">
+                {% elif f == "y" %}
+                  <label for="q{{ n }}-y">Category Y</label>
+                  <input id="q{{ n }}-y" name="y" required placeholder="e.g. cellphone"
+                         value="{% if request.GET.q == n %}{{ request.GET.y }}{% endif %}">
+                {% elif f == "username" %}
+                  <label for="q{{ n }}-u">Username</label>
+                  <input id="q{{ n }}-u" name="username" required
+                         value="{% if request.GET.q == n %}{{ request.GET.username }}{% endif %}">
+                {% elif f == "date" %}
+                  <label for="q{{ n }}-d">Date</label>
+                  <input id="q{{ n }}-d" name="date" type="date" required
+                         value="{% if request.GET.q == n %}{{ request.GET.date }}{% endif %}">
+                {% else %}
+                  <label for="q{{ n }}-{{ f }}">{{ f|capfirst }}</label>
+                  <input id="q{{ n }}-{{ f }}" name="{{ f }}" required>
+                {% endif %}
+              </div>
+            {% endfor %}
+            <button type="submit">Run</button>
+          </form>
+
+          <details>
+            <summary>Show SQL</summary>
+            <pre>{{ q.2 }}</pre>
+          </details>
+
+          {% if result and request.GET.q == n %}
+          <div class="result">
+            {% if result.rows %}
+              <table>
+                <thead>
+                  <tr>{% for c in result.cols %}<th>{{ c }}</th>{% endfor %}</tr>
+                </thead>
+                <tbody>
+                  {% for row in result.rows %}
+                    <tr>{% for v in row %}<td>{{ v }}</td>{% endfor %}</tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+              <p>{{ result.rows|length }} row{{ result.rows|length|pluralize }}</p>
+            {% else %}
+              <div class="msg info">No rows match.</div>
+            {% endif %}
+          </div>
+          {% endif %}
+        </section>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <div class="status">
+    <span>{% if result %}Query {{ request.GET.q }}: {{ result.rows|length }} row{{ result.rows|length|pluralize }}{% else %}Ready{% endif %}</span>
+    <span>{{ request.user.username }}</span>
+  </div>
+</div>
+</body>
+</html>

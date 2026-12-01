@@ -33,8 +33,25 @@ body {
 .canvas-wrap {
   flex: 1; min-width: 0; padding: 8px; background: #808080;
   border: 2px solid; border-color: #404040 #fff #fff #404040;
+  overflow: auto;               /* scrolls when the canvas is dragged bigger than the window */
 }
-.canvas { background: #fff; padding: 16px; min-height: 420px; image-rendering: pixelated; }
+/* The canvas is user-resizable like Paint's: drag the bottom-right corner grip. */
+.canvas {
+  background: #fff; padding: 16px; min-height: 420px; image-rendering: pixelated;
+  resize: both; overflow: auto; min-width: 240px; max-width: none;
+}
+.canvas::-webkit-resizer {
+  background: repeating-linear-gradient(135deg, transparent 0 3px, #808080 3px 4px, #fff 4px 5px);
+}
+
+/* ---------- Item photos ---------- */
+.canvas img.thumb, .canvas img.item-photo { image-rendering: auto; display: block; border: 2px solid #000; }
+.card img.thumb { width: 100%; height: 160px; object-fit: cover; margin-bottom: 6px; background: #fff; }
+img.item-photo { max-width: 100%; max-height: 420px; margin: 8px 0; box-shadow: 4px 4px 0 #000; }
+.noimg {
+  height: 160px; margin-bottom: 6px; display: flex; align-items: center; justify-content: center;
+  border: 2px dashed #808080; color: #808080; font-size: 12px; background: #fff;
+}
 h1, h2 { font-family: "Comic Sans MS", "Chalkboard SE", cursive; margin: 0 0 10px; }
 h1 { color: #e00000; text-shadow: 2px 2px 0 #ffd800; }
 h2 { color: #0000c0; }

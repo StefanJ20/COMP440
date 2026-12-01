@@ -1,22 +1,37 @@
 {% extends "shop/base.html" %}
 {% block content %}
 <h1>The Shop</h1>
-<form method="get" style="margin-bottom:14px">
-  <input name="category" placeholder="category, e.g. books" value="{{ cat }}">
-  <button>Search</button>
-  {% if cat %}<a class="btn" href="{% url 'shop' %}">Clear</a>{% endif %}
+<form method="get" action="{% url 'shop' %}" style="margin-bottom:14px">
+  <input type="search" name="q" placeholder="item or category, e.g. bike or books" value="{{ q }}">
+  {% if cat %}<input type="hidden" name="category" value="{{ cat }}">{% endif %}
+  <button type="submit">Search</button>
+  {% if q or cat %}<a class="btn" href="{% url 'shop' %}">Clear</a>{% endif %}
   <a class="btn" href="{% url 'item_add' %}">+ Sell an item</a>
 </form>
+{% if q or cat %}
+<div class="msg info">
+  {{ items|length }} item{{ items|length|pluralize }}
+  {% if q %}matching &ldquo;{{ q }}&rdquo;{% endif %}
+  {% if cat %}in <span class="tag">{{ cat }}</span>{% endif %}
+</div>
+{% endif %}
 <div class="grid">
   {% for item in items %}
   <div class="card">
+    <a href="{% url 'item_detail' item.pk %}">
+      {% if item.image %}
+        <img class="thumb" src="{{ item.image.url }}" alt="{{ item.title }}" loading="lazy">
+      {% else %}
+        <div class="noimg">no photo</div>
+      {% endif %}
+    </a>
     <h2><a href="{% url 'item_detail' item.pk %}">{{ item.title }}</a></h2>
     <div class="price">${{ item.price }}</div>
     <div>by {{ item.seller.username }} &middot; {{ item.date_posted }}</div>
-    <div>{% for c in item.categories.all %}<a class="tag" href="?category={{ c.name }}">{{ c.name }}</a>{% endfor %}</div>
+    <div>{% for c in item.categories.all %}<a class="tag" href="{% url 'shop' %}?category={{ c.name|urlencode }}">{{ c.name }}</a>{% endfor %}</div>
   </div>
   {% empty %}
-  <p>Nothing here yet. Be the first to sell something!</p>
+  <p>{% if q or cat %}No listings match.{% else %}Nothing here yet. Be the first to sell something!{% endif %}</p>
   {% endfor %}
 </div>
 {% endblock %}

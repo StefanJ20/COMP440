@@ -5,14 +5,18 @@ from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
 from django.db import DatabaseError, connection, transaction
+from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
+from PIL import Image, UnidentifiedImageError
 
 from .models import Category, Item, Review
 
 RATINGS = ["Excellent", "Good", "Fair", "Poor"]
 login_req = login_required(login_url="login")
+MAX_IMAGE_MB = 5
+IMAGE_FORMATS = {"JPEG", "PNG", "GIF", "WEBP"}
 
 
 def _cats(text):
@@ -33,19 +37,42 @@ def _price(text):
         return None
 
 
+def _image(upload):
+    """Validate an uploaded photo. Returns (file_or_None, error_or_None)."""
+    if not upload:
+        return None, None
+    if upload.size > MAX_IMAGE_MB * 1024 * 1024:
+        return None, f"Image must be {MAX_IMAGE_MB} MB or smaller."
+    try:
+        with Image.open(upload) as img:
+            fmt = img.format
+            img.verify()  # catches truncated / fake image files
+    except (UnidentifiedImageError, OSError, SyntaxError):
+        return None, "That file is not a valid image."
+    if fmt not in IMAGE_FORMATS:
+        return None, "Image must be a JPEG, PNG, GIF, or WEBP file."
+    upload.seek(0)
+    return upload, None
+
+
 # ---------------------------------------------------------------- shop / items
 @login_req
 def shop(request):
-    cat = request.GET.get("category", "").strip().lower()
+    q = request.GET.get("q", "").strip()                   
+    cat = request.GET.get("category", "").strip().lower()      
     items = (
         Item.objects.select_related("seller")
         .prefetch_related("categories")
         .order_by("-date_posted", "-id")
     )
-    if cat:  # Part 4: search by category
-        items = items.filter(categories__name=cat)
-    return render(request, "shop.html", {"items": items, "cat": cat})
-
+    if q:
+        match = Q()
+        for w in q.split():
+            match &= Q(title__icontains=w) | Q(categories__name__icontains=w.lower())
+        items = items.filter(match).distinct()
+    if cat:
+        items = items.filter(categories__name=cat).distinct()
+    return render(request, "shop.html", {"items": items, "q": q, "cat": cat})
 
 @login_req
 def item_add(request):
@@ -55,8 +82,11 @@ def item_add(request):
         desc = f.get("description", "").strip()
         price = _price(f.get("price"))
         cats = _cats(f.get("categories"))
+        image, image_err = _image(request.FILES.get("image"))
         today = timezone.localdate()
-        if not title:
+        if image_err:
+            messages.error(request, image_err)
+        elif not title:
             messages.error(request, "Title is required.")
         elif not desc:
             messages.error(request, "Description is required.")
@@ -71,7 +101,7 @@ def item_add(request):
                 with transaction.atomic():
                     item = Item.objects.create(
                         title=title, description=desc, price=price,
-                        seller=request.user, date_posted=today,
+                        seller=request.user, date_posted=today, image=image,
                     )
                     item.categories.set(
                         [Category.objects.get_or_create(name=n)[0] for n in cats]
@@ -120,6 +150,34 @@ def item_price(request, pk):
         item.price = price
         item.save(update_fields=["price"])
         messages.success(request, "Price updated.")
+    if request.POST.get("next") == "sell":
+        return redirect("item_add")
+    return redirect("item_detail", pk=pk)
+
+
+@login_req
+@require_POST
+def item_image(request, pk):
+    """Owner replaces (action=replace, file in 'image') or removes (action=remove) the photo."""
+    item = _own_item(request, pk)
+    if request.POST.get("action") == "remove":
+        if item.image:
+            item.image.delete(save=False)
+            item.image = None
+            item.save(update_fields=["image"])
+            messages.success(request, "Photo removed.")
+    else:
+        image, err = _image(request.FILES.get("image"))
+        if err:
+            messages.error(request, err)
+        elif image is None:
+            messages.error(request, "Choose an image file to upload.")
+        else:
+            if item.image:
+                item.image.delete(save=False)  # don't leave the old file behind
+            item.image = image
+            item.save(update_fields=["image"])
+            messages.success(request, "Photo updated.")
     if request.POST.get("next") == "sell":
         return redirect("item_add")
     return redirect("item_detail", pk=pk)
